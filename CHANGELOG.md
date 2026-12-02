@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.5
+
+- Add buyer-scoped EDPay Wallet challenge and code-confirmation methods for payment and invoice checkouts.
+- Keep partner credentials off public wallet authorization requests and require idempotency keys.
+- No breaking API changes.
+
 ## 1.6.4
 
 - Correct the incoming-payment webhook example: the platform fee is zero and receiver net equals the gross amount.

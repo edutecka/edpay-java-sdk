@@ -15,14 +15,14 @@ Add the SDK dependency to your application's `pom.xml`:
 <dependency>
   <groupId>com.edutecka.edpay</groupId>
   <artifactId>edpay-java-sdk</artifactId>
-  <version>1.6.4</version>
+  <version>1.6.5</version>
 </dependency>
 ```
 
 For Gradle, make sure `mavenCentral()` is in the repositories block and use:
 
 ```groovy
-implementation 'com.edutecka.edpay:edpay-java-sdk:1.6.4'
+implementation 'com.edutecka.edpay:edpay-java-sdk:1.6.5'
 ```
 
 ## Create a payment
@@ -50,7 +50,7 @@ String responseJson = client.payments().create(payload, "ORDER-10492-CREATE-1");
 System.out.println(responseJson);
 ```
 
-`payments().create(payload, idempotencyKey)` sends `POST /v1/payments` and returns the API response as JSON text. `amount_minor` is a positive integer in minor currency units (`50000` means MZN 500.00); `currency` must be `MZN`, `USD`, or `EUR` and match the account base currency. Optional payment fields also include `customer_id`, `reference`, and `description`. Partner API routes send key headers; the public catalog and token-based checkout omit them. Writes include an `Idempotency-Key` where the endpoint requires one.
+`payments().create(payload, idempotencyKey)` sends `POST /v1/payments` and returns the API response as JSON text. `amount_minor` is a positive integer in minor currency units (`50000` means MZN 500.00); `currency` must be `MZN`, `USD`, `EUR`, or `ZAR` and match the account base currency. Optional payment fields also include `customer_id`, `reference`, and `description`. Partner API routes send key headers; the public catalog and token-based checkout omit them. Writes include an `Idempotency-Key` where the endpoint requires one.
 
 Retrieve remote status and lifecycle with `client.payments().retrieve(paymentId)` and `.events(paymentId)`. Use `.listCheckouts(paymentId)` to read private executions, public/link executions, and sessions where no method was submitted; each execution keeps its originating checkout mode.
 
@@ -97,6 +97,23 @@ String resultJson = client.payments().publicCheckout(
 
 Use `listCheckouts(paymentId)` to read private executions, public/link executions, and sessions where no method was submitted. Use `retrieve(paymentId)` to read current payment status. For buyer routes, use the opaque token returned by `publicCheckout` or `linkCheckout`; keep partner keys on your server.
 
+## EDPay Wallet in hosted checkout
+
+EDPay Wallet is selected in hosted or invoice checkout; it is not a `privateCheckout` method and must not be sent to `payments().create()`. Create the parent payment and hosted token on your server, then start a wallet challenge with the opaque token. These public buyer routes include an idempotency key and omit both partner-key headers. Keep the SDK and partner keys on your server; never bundle this client into browser or mobile-app code.
+
+```java
+String challengeJson = client.publicCatalog().createCheckoutWalletChallenge(
+    checkoutToken,
+    "{\"authorization_mode\":\"device_approval\"}",
+    "ORDER-10492-WALLET-CHALLENGE"
+);
+
+// For an issued invoice link, use createInvoiceWalletChallenge(linkId, jsonPayload, key).
+// For panel-code authorization, use {"authorization_mode":"panel_code","account_number":"12345678"}.
+```
+
+The API derives amount and currency from the checkout; callers cannot set them in a challenge request. The `challenge_id` is an opaque reference. A separately authenticated EDPay payer session is required to approve `device_approval`; the partner SDK does not create or approve that human session. For `panel_code`, use `confirmWalletChallengeCode(challengeId, eightDigitCode, idempotencyKey)`; the SDK accepts only eight digits. Do not log the code.
+
 ### Synchronous PIN confirmation
 
 For a method that uses a PIN prompt (currently M-Pesa and e-Mola), the provider's 60-second PIN window starts only after the Master dispatches the charge. The API's 80-second `private-checkout` deadline starts when it receives the request, so validation, queueing, and dispatch latency already consume that time. Other gateway methods can use different authorization flows and timings. The API returns HTTP `200` with a terminal attempt or `202` if the result is still pending, processing, or unknown when the deadline expires. The SDK transport timeout defaults to 90 seconds; keep a custom timeout above 80 seconds. If the caller disconnects, durable processing continues; configured webhook endpoints receive the event when the payment result is confirmed. You can also query `GET /v1/payments/{id}` and `GET /v1/payments/{id}/checkouts`. Do not resubmit while the attempt is pending or unknown.
@@ -117,6 +134,9 @@ Each row tells you what the call does and when to use it. Partner calls use the 
 | Payments | `payments().list` | `GET /v1/payments` | Lists account payments for reconciliation or history. |
 | Hosted checkout | `payments().getCheckout` | `GET /v1/payments/checkouts/{token}` | Loads the buyer-facing hosted or link checkout with its opaque token. |
 | Hosted checkout | `payments().submitCheckoutPayment` | `POST /v1/payments/checkouts/{token}/payment` | Submits the buyer-selected method and required method fields with an idempotency key. |
+| Hosted checkout | `publicCatalog().createCheckoutWalletChallenge` | `POST /v1/payments/checkouts/{token}/edpay-wallet/challenge` | Starts a buyer-scoped EDPay Wallet challenge with an idempotency key; sends no partner authentication. |
+| Invoice checkout | `publicCatalog().createInvoiceWalletChallenge` | `POST /v1/invoices/checkouts/{link_id}/edpay-wallet/challenge` | Starts a wallet challenge for an issued invoice checkout link; sends no partner authentication. |
+| Hosted checkout | `publicCatalog().confirmWalletChallengeCode` | `POST /v1/payments/edpay-wallet/confirm-code` | Submits the payer's 8-digit panel code with an idempotency key; do not log the code. |
 | Hosted checkout | `payments().retrieveCheckoutPayment` | `GET /v1/payments/checkouts/{token}/payment` | Reads the parent payment status without exposing its ID to the buyer. |
 | Hosted checkout | `payments().framePolicy` | `GET /v1/payments/checkouts/{token}/frame-policy` | Checks whether the hosted checkout can be embedded. |
 | Customers | `customers().create` | `POST /v1/customers` | Creates a customer record for the authenticated account. Save customer details before associating them with payments or invoices. |
