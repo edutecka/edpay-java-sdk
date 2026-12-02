@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.4
+
+- Correct the incoming-payment webhook example: the platform fee is zero and receiver net equals the gross amount.
+- Document the public catalog's `logo_url` and unavailable provider-pricing representation.
+- No breaking API changes.
+
 ## 1.6.3
 
 - Prepare the Maven Central release under `com.edutecka.edpay:edpay-java-sdk`.

@@ -15,14 +15,14 @@ Add the SDK dependency to your application's `pom.xml`:
 <dependency>
   <groupId>com.edutecka.edpay</groupId>
   <artifactId>edpay-java-sdk</artifactId>
-  <version>1.6.3</version>
+  <version>1.6.4</version>
 </dependency>
 ```
 
 For Gradle, make sure `mavenCentral()` is in the repositories block and use:
 
 ```groovy
-implementation 'com.edutecka.edpay:edpay-java-sdk:1.6.3'
+implementation 'com.edutecka.edpay:edpay-java-sdk:1.6.4'
 ```
 
 ## Create a payment
@@ -76,8 +76,10 @@ The verifier checks `Payment-Signature: t=<unix-seconds>,v1=<hex>` using HMAC-SH
 The delivered event uses `type` for the event name. Match the local order by `reference`:
 
 ```json
-{"id":"evt_0123456789abcdef","object":"event","type":"payment.succeeded","created_at":"2026-11-07T12:05:00Z","data":{"object":"payment","id":"pay_0123456789abcdef","reference":"ORDER-10492","trans_id":null,"method":"mpesa","status":"succeeded","amount_minor":50000,"currency":"MZN","platform_fee_minor":3000,"receiver_net_minor":47000,"created_at":"2026-11-07T12:04:00Z"}}
+{"id":"evt_0123456789abcdef","object":"event","type":"payment.succeeded","created_at":"2026-11-07T12:05:00Z","data":{"object":"payment","id":"pay_0123456789abcdef","reference":"ORDER-10492","trans_id":null,"method":"mpesa","status":"succeeded","amount_minor":50000,"currency":"MZN","platform_fee_minor":0,"receiver_net_minor":50000,"created_at":"2026-11-07T12:04:00Z"}}
 ```
+
+For incoming payments, `platform_fee_minor` is `0` and `receiver_net_minor` equals `amount_minor`. The platform's 6% fee applies to MZN withdrawals, not to payment methods or incoming payments.
 
 The Java model is `mz.co.edpay.webhooks.WebhookEvent`. Match the event to the order using its merchant reference, then process status changes idempotently.
 
@@ -143,7 +145,7 @@ Each row tells you what the call does and when to use it. Partner calls use the 
 | Webhooks | `webhooks().listDeliveries` | `GET /v1/webhooks/deliveries` | Lists delivery attempts and their summary states. Monitor failed, pending, or completed event deliveries. |
 | Webhooks | `webhooks().retrieveDelivery` | `GET /v1/webhooks/deliveries/{id}` | Reads one delivery's status and attempt metadata. Inspect one delivery before deciding whether to retry it. |
 | Webhooks | `webhooks().retryDelivery` | `POST /v1/webhooks/deliveries/{id}/retry` | Queues a retry for an eligible failed delivery. Retry after fixing the receiver; the endpoint must be active. |
-| Public catalog and optional support chat | `publicCatalog().listPaymentMethods` | `GET /v1/public/payment-methods` | Returns active payment methods and their public requirements without partner keys. Build a method selector and validate the selected method's required fields. |
+| Public catalog and optional support chat | `publicCatalog().listPaymentMethods` | `GET /v1/public/payment-methods` | Returns active payment methods and their public requirements without partner keys. `logo_url` is the hosted logo URL. `pricing.available` is false and provider tariff amounts are null until an approved tariff is published; it is not the platform withdrawal fee. |
 | Public catalog and optional support chat | `publicCatalog().supportChat` | `POST /v1/public/support/chat` | Submits a support-chat request and returns the server-sent event stream as text. Use only when integrating the public support-chat feature; this is not a payment operation. |
 | Contact helpers | `PhoneNumberUtils.normalize` | `Local helper` | Removes display punctuation and returns the phone value in the configured national or international form. Prepare a phone value before validating or sending it to a method that requires one. |
 | Contact helpers | `PhoneNumberUtils.format` | `Local helper` | Formats a valid phone number for display; it does not change the API payload automatically. Show a readable phone number in a form or confirmation screen. |
