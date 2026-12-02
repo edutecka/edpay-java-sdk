@@ -40,7 +40,7 @@ class PublicWalletChallengeTest {
             exchange.close();
         });
         server.start();
-        client = EDPayClient.builder()
+        client = new EDPayClient.Builder()
             .publicKey("pk_test_" + "a".repeat(24))
             .privateKey("sk_test_" + "b".repeat(64))
             .baseUrl("http://127.0.0.1:" + server.getAddress().getPort())
