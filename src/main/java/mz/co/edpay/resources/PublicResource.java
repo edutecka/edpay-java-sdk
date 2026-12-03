@@ -28,7 +28,7 @@ public class PublicResource {
     }
 
     /** Submits the payer's 8-digit EDPay Wallet panel code; partner credentials are omitted. */
-    public String confirmWalletChallengeCode(String challengeId, String confirmationCode, String idempotencyKey) {
+    public String confirmWalletChallengeCode(String challengeId, int generation, String confirmationCode, String idempotencyKey) {
         if (challengeId == null || challengeId.isBlank()) {
             throw new IllegalArgumentException("challengeId is required.");
         }
@@ -36,7 +36,8 @@ public class PublicResource {
             throw new IllegalArgumentException("confirmationCode must contain exactly 8 digits.");
         }
         String jsonPayload = "{\"challenge_id\":\"" + escapeJson(challengeId)
-            + "\",\"confirmation_code\":\"" + escapeJson(confirmationCode) + "\"}";
+            + "\",\"generation\":" + generation
+            + ",\"confirmation_code\":\"" + escapeJson(confirmationCode) + "\"}";
         return client.sendPublicRequest("POST", "/v1/payments/edpay-wallet/confirm-code", jsonPayload, idempotencyKey);
     }
 

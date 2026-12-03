@@ -60,7 +60,7 @@ class PublicWalletChallengeTest {
         client.publicCatalog().createInvoiceWalletChallenge(
             "plink_" + "b".repeat(32), "{\"authorization_mode\":\"panel_code\",\"account_number\":\"12345678\"}", "wallet-invoice-1"
         );
-        client.publicCatalog().confirmWalletChallengeCode("wpc_123", "12345678", "wallet-code-1");
+        client.publicCatalog().confirmWalletChallengeCode("wpc_123", 2, "12345678", "wallet-code-1");
 
         assertEquals(3, requests.size());
         assertPublicRequest(requests.get(0), "/v1/payments/checkouts/" + "a".repeat(64) + "/edpay-wallet/challenge", "wallet-payment-1");
@@ -68,7 +68,7 @@ class PublicWalletChallengeTest {
         assertPublicRequest(requests.get(1), "/v1/invoices/checkouts/plink_" + "b".repeat(32) + "/edpay-wallet/challenge", "wallet-invoice-1");
         assertEquals("{\"authorization_mode\":\"panel_code\",\"account_number\":\"12345678\"}", requests.get(1).body());
         assertPublicRequest(requests.get(2), "/v1/payments/edpay-wallet/confirm-code", "wallet-code-1");
-        assertEquals("{\"challenge_id\":\"wpc_123\",\"confirmation_code\":\"12345678\"}", requests.get(2).body());
+        assertEquals("{\"challenge_id\":\"wpc_123\",\"generation\":2,\"confirmation_code\":\"12345678\"}", requests.get(2).body());
     }
 
     private static void assertPublicRequest(CapturedRequest request, String path, String idempotencyKey) {

@@ -8,6 +8,20 @@ public class PaymentsResource {
 
     public String create(String jsonPayload, String idempotencyKey) { return client.sendRequest("POST", "/v1/payments", jsonPayload, idempotencyKey); }
     public String privateCheckout(String paymentId, String jsonPayload, String idempotencyKey) { return client.sendRequest("POST", "/v1/payments/" + EDPayClient.pathSegment(paymentId) + "/private-checkout", jsonPayload, idempotencyKey); }
+    /** Start EDPay Wallet account approval on an existing payment. QR challenge data is returned by create(). */
+    public String privateCheckoutEdpayWallet(String paymentId, String accountNumber, EdpayWalletAuthorizationMode mode, String idempotencyKey) {
+        if (accountNumber == null || !accountNumber.matches("[0-9]{8,16}")) {
+            throw new IllegalArgumentException("accountNumber must contain 8 to 16 digits.");
+        }
+        if (mode == null) throw new IllegalArgumentException("mode is required.");
+        String payload = "{\"method\":\"edpay_wallet\",\"account_number\":\"" + accountNumber
+            + "\",\"authorization_mode\":\"" + mode.apiValue() + "\"}";
+        return privateCheckout(paymentId, payload, idempotencyKey);
+    }
+    /** Cancel a pending wallet challenge; this does not cancel the parent payment. */
+    public String cancelEdpayWalletChallenge(String paymentId, String challengeId, int generation, String idempotencyKey) { return client.sendRequest("DELETE", "/v1/payments/" + EDPayClient.pathSegment(paymentId) + "/edpay-wallet-challenges/" + EDPayClient.pathSegment(challengeId), "{\"generation\":" + generation + "}", idempotencyKey); }
+    /** Read challenge status and current generation after a reload or retry. */
+    public String getEdpayWalletChallenge(String paymentId, String challengeId) { return client.sendRequest("GET", "/v1/payments/" + EDPayClient.pathSegment(paymentId) + "/edpay-wallet-challenges/" + EDPayClient.pathSegment(challengeId), null, null); }
     public String publicCheckout(String paymentId, String jsonPayload, String idempotencyKey) { return client.sendRequest("POST", "/v1/payments/" + EDPayClient.pathSegment(paymentId) + "/public-checkout", jsonPayload, idempotencyKey); }
     public String linkCheckout(String paymentId, String jsonPayload, String idempotencyKey) { return client.sendRequest("POST", "/v1/payments/" + EDPayClient.pathSegment(paymentId) + "/link-checkout", jsonPayload, idempotencyKey); }
     /** Lists executions with their checkout mode and sessions with no submission. */

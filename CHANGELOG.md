@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.6
+
+- Add challenge status lookup and require the current generation when confirming an EDPay Wallet email code.
+
+- Return EDPay Wallet challenge and QR JSON inline from payment registration when the wallet is active.
+- Add EDPay Wallet account/email inputs to private checkout and a challenge-cancel helper; use API-provided expiry and payment status for retry/settlement.
+
 ## 1.6.5
 
 - Add buyer-scoped EDPay Wallet challenge and code-confirmation methods for payment and invoice checkouts.
