@@ -27,6 +27,38 @@ public class PublicResource {
         );
     }
 
+    /** Cancels the active challenge for a hosted payment checkout without cancelling its payment. */
+    public String cancelCheckoutWalletChallenge(String checkoutToken, String challengeId, int generation, String idempotencyKey) {
+        return cancelHostedWalletChallenge(
+            "/v1/payments/checkouts/" + EDPayClient.pathSegment(checkoutToken) + "/edpay-wallet/challenge/cancel",
+            challengeId,
+            generation,
+            idempotencyKey
+        );
+    }
+
+    /** Cancels the active challenge for a hosted invoice checkout without cancelling the invoice. */
+    public String cancelInvoiceWalletChallenge(String invoiceLinkId, String challengeId, int generation, String idempotencyKey) {
+        return cancelHostedWalletChallenge(
+            "/v1/invoices/checkouts/" + EDPayClient.pathSegment(invoiceLinkId) + "/edpay-wallet/challenge/cancel",
+            challengeId,
+            generation,
+            idempotencyKey
+        );
+    }
+
+    private String cancelHostedWalletChallenge(String endpoint, String challengeId, int generation, String idempotencyKey) {
+        if (challengeId == null || challengeId.isBlank()) {
+            throw new IllegalArgumentException("challengeId is required.");
+        }
+        if (generation < 1) {
+            throw new IllegalArgumentException("generation must be positive.");
+        }
+        String jsonPayload = "{\"challenge_id\":\"" + escapeJson(challengeId)
+            + "\",\"generation\":" + generation + "}";
+        return client.sendPublicRequest("POST", endpoint, jsonPayload, idempotencyKey);
+    }
+
     /** Submits the payer's 8-digit EDPay Wallet panel code; partner credentials are omitted. */
     public String confirmWalletChallengeCode(String challengeId, int generation, String confirmationCode, String idempotencyKey) {
         if (challengeId == null || challengeId.isBlank()) {
