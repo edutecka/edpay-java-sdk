@@ -31,7 +31,7 @@ class PartnerWalletChallengeTest {
                 exchange.getRequestHeaders().getFirst("Idempotency-Key"),
                 new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)
             ));
-            byte[] body = "{\"data\":{\"id\":\"pay_123\",\"edpay_wallet\":{\"challenge_id\":\"wpc_123\",\"authorization_mode\":\"device_approval\",\"status\":\"pending\",\"expires_at\":\"2030-01-01T00:00:00Z\",\"expires_in_seconds\":600,\"qr\":{\"type\":\"edpay-wallet-payment\",\"version\":1,\"challenge_id\":\"wpc_123\"}}}}".getBytes(StandardCharsets.UTF_8);
+            byte[] body = "{\"data\":{\"id\":\"pay_123\",\"edpay_wallet\":{\"challenge_id\":\"wpc_123\",\"authorization_mode\":\"totp_code\",\"status\":\"pending\",\"expires_at\":\"2030-01-01T00:00:00Z\",\"expires_in_seconds\":600,\"qr\":{\"type\":\"edpay-wallet-payment\",\"version\":1,\"challenge_id\":\"wpc_123\"}}}}".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders("POST".equals(exchange.getRequestMethod()) ? 202 : 200, body.length);
             exchange.getResponseBody().write(body);
@@ -56,7 +56,7 @@ class PartnerWalletChallengeTest {
             "{\"amount_minor\":50000,\"currency\":\"MZN\",\"reference\":\"ORDER-10492\"}", "ORDER-10492-CREATE"
         );
         client.payments().privateCheckout("pay_123", "{\"method\":\"edpay_wallet\"}", "wallet-qr-1");
-        client.payments().privateCheckoutEdpayWallet("pay_123", "12345678", EdpayWalletAuthorizationMode.DEVICE_APPROVAL, "wallet-account-1");
+        client.payments().privateCheckoutEdpayWallet("pay_123", "12345678", EdpayWalletAuthorizationMode.EMAIL_CODE, "wallet-account-1");
         client.payments().privateCheckout("pay_123", "{\"method\":\"edpay_wallet\",\"account_number\":\"12345678\",\"authorization_mode\":\"email_code\"}", "wallet-email-1");
         client.payments().getEdpayWalletChallenge("pay_123", "wpc_123");
         client.payments().cancelEdpayWalletChallenge("pay_123", "wpc_123", 2, "wallet-cancel-1");
@@ -67,7 +67,7 @@ class PartnerWalletChallengeTest {
         assertRequest(requests.get(1), "POST", "/v1/payments/pay_123/private-checkout", "wallet-qr-1");
         assertEquals("{\"method\":\"edpay_wallet\"}", requests.get(1).body());
         assertRequest(requests.get(2), "POST", "/v1/payments/pay_123/private-checkout", "wallet-account-1");
-        assertEquals("{\"method\":\"edpay_wallet\",\"account_number\":\"12345678\",\"authorization_mode\":\"device_approval\"}", requests.get(2).body());
+        assertEquals("{\"method\":\"edpay_wallet\",\"account_number\":\"12345678\",\"authorization_mode\":\"email_code\"}", requests.get(2).body());
         assertRequest(requests.get(3), "POST", "/v1/payments/pay_123/private-checkout", "wallet-email-1");
         assertEquals("{\"method\":\"edpay_wallet\",\"account_number\":\"12345678\",\"authorization_mode\":\"email_code\"}", requests.get(3).body());
         assertRequest(requests.get(4), "GET", "/v1/payments/pay_123/edpay-wallet-challenges/wpc_123", null);

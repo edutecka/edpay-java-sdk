@@ -13,7 +13,7 @@ public class PaymentsResource {
         if (accountNumber == null || !accountNumber.matches("[0-9]{8,16}")) {
             throw new IllegalArgumentException("accountNumber must contain 8 to 16 digits.");
         }
-        if (mode == null) throw new IllegalArgumentException("mode is required.");
+        if (mode != EdpayWalletAuthorizationMode.EMAIL_CODE) throw new IllegalArgumentException("Account-number confirmation requires EMAIL_CODE.");
         String payload = "{\"method\":\"edpay_wallet\",\"account_number\":\"" + accountNumber
             + "\",\"authorization_mode\":\"" + mode.apiValue() + "\"}";
         return privateCheckout(paymentId, payload, idempotencyKey);

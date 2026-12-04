@@ -55,10 +55,10 @@ class PublicWalletChallengeTest {
     @Test
     void paymentInvoiceAndCodeRequestsOmitPartnerCredentials() {
         client.publicCatalog().createCheckoutWalletChallenge(
-            "a".repeat(64), "{\"authorization_mode\":\"device_approval\"}", "wallet-payment-1"
+            "a".repeat(64), "{\"authorization_mode\":\"totp_code\"}", "wallet-payment-1"
         );
         client.publicCatalog().createInvoiceWalletChallenge(
-            "plink_" + "b".repeat(32), "{\"authorization_mode\":\"panel_code\",\"account_number\":\"12345678\"}", "wallet-invoice-1"
+            "plink_" + "b".repeat(32), "{\"authorization_mode\":\"email_code\",\"account_number\":\"12345678\"}", "wallet-invoice-1"
         );
         client.publicCatalog().cancelCheckoutWalletChallenge(
             "a".repeat(64), "wpc_payment", 3, "wallet-cancel-payment-1"
@@ -70,9 +70,9 @@ class PublicWalletChallengeTest {
 
         assertEquals(5, requests.size());
         assertPublicRequest(requests.get(0), "/v1/payments/checkouts/" + "a".repeat(64) + "/edpay-wallet/challenge", "wallet-payment-1");
-        assertEquals("{\"authorization_mode\":\"device_approval\"}", requests.get(0).body());
+        assertEquals("{\"authorization_mode\":\"totp_code\"}", requests.get(0).body());
         assertPublicRequest(requests.get(1), "/v1/invoices/checkouts/plink_" + "b".repeat(32) + "/edpay-wallet/challenge", "wallet-invoice-1");
-        assertEquals("{\"authorization_mode\":\"panel_code\",\"account_number\":\"12345678\"}", requests.get(1).body());
+        assertEquals("{\"authorization_mode\":\"email_code\",\"account_number\":\"12345678\"}", requests.get(1).body());
         assertPublicRequest(requests.get(2), "/v1/payments/checkouts/" + "a".repeat(64) + "/edpay-wallet/challenge/cancel", "wallet-cancel-payment-1");
         assertEquals("{\"challenge_id\":\"wpc_payment\",\"generation\":3}", requests.get(2).body());
         assertPublicRequest(requests.get(3), "/v1/invoices/checkouts/plink_" + "b".repeat(32) + "/edpay-wallet/challenge/cancel", "wallet-cancel-invoice-1");
