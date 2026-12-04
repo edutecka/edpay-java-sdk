@@ -81,6 +81,23 @@ class PublicWalletChallengeTest {
         assertEquals("{\"challenge_id\":\"wpc_123\",\"generation\":2,\"confirmation_code\":\"12345678\"}", requests.get(4).body());
     }
 
+    @Test
+    void accountModesAndResendUseCurrentPublicContracts() {
+        client.publicCatalog().createCheckoutWalletDeviceApproval("a".repeat(64), "12345678", "wallet-device");
+        client.publicCatalog().createInvoiceWalletEmailCode("plink_" + "b".repeat(32), "12345678", "wallet-email");
+        client.publicCatalog().createCheckoutWalletQrChallenge("a".repeat(64), "wallet-qr");
+        client.publicCatalog().resendCheckoutWalletEmailCode("a".repeat(64), "wpc_123", 2, "wallet-resend");
+
+        assertPublicRequest(requests.get(0), "/v1/payments/checkouts/" + "a".repeat(64) + "/edpay-wallet/challenge", "wallet-device");
+        assertEquals("{\"authorization_mode\":\"device_approval\",\"account_number\":\"12345678\"}", requests.get(0).body());
+        assertPublicRequest(requests.get(1), "/v1/invoices/checkouts/plink_" + "b".repeat(32) + "/edpay-wallet/challenge", "wallet-email");
+        assertEquals("{\"authorization_mode\":\"email_code\",\"account_number\":\"12345678\"}", requests.get(1).body());
+        assertPublicRequest(requests.get(2), "/v1/payments/checkouts/" + "a".repeat(64) + "/edpay-wallet/challenge", "wallet-qr");
+        assertEquals("{\"authorization_mode\":\"totp_code\"}", requests.get(2).body());
+        assertPublicRequest(requests.get(3), "/v1/payments/checkouts/" + "a".repeat(64) + "/edpay-wallet/challenge/resend", "wallet-resend");
+        assertEquals("{\"challenge_id\":\"wpc_123\",\"generation\":2}", requests.get(3).body());
+    }
+
     private static void assertPublicRequest(CapturedRequest request, String path, String idempotencyKey) {
         assertEquals("POST", request.method());
         assertEquals(path, request.path());

@@ -17,6 +17,21 @@ public class PublicResource {
         );
     }
 
+    /** Starts the default account flow: approve the request in the EDPay account. */
+    public String createCheckoutWalletDeviceApproval(String checkoutToken, String accountNumber, String idempotencyKey) {
+        return createCheckoutWalletChallenge(checkoutToken, accountPayload("device_approval", accountNumber), idempotencyKey);
+    }
+
+    /** Starts account confirmation by email; the verified address is never returned. */
+    public String createCheckoutWalletEmailCode(String checkoutToken, String accountNumber, String idempotencyKey) {
+        return createCheckoutWalletChallenge(checkoutToken, accountPayload("email_code", accountNumber), idempotencyKey);
+    }
+
+    /** Starts QR authorization. The QR JSON is returned by this response; render it in the client. */
+    public String createCheckoutWalletQrChallenge(String checkoutToken, String idempotencyKey) {
+        return createCheckoutWalletChallenge(checkoutToken, "{\"authorization_mode\":\"totp_code\"}", idempotencyKey);
+    }
+
     /** Starts EDPay Wallet authorization for an issued invoice link without partner credentials. */
     public String createInvoiceWalletChallenge(String invoiceLinkId, String jsonPayload, String idempotencyKey) {
         return client.sendPublicRequest(
@@ -25,6 +40,43 @@ public class PublicResource {
             jsonPayload,
             idempotencyKey
         );
+    }
+
+    public String createInvoiceWalletDeviceApproval(String invoiceLinkId, String accountNumber, String idempotencyKey) {
+        return createInvoiceWalletChallenge(invoiceLinkId, accountPayload("device_approval", accountNumber), idempotencyKey);
+    }
+
+    public String createInvoiceWalletEmailCode(String invoiceLinkId, String accountNumber, String idempotencyKey) {
+        return createInvoiceWalletChallenge(invoiceLinkId, accountPayload("email_code", accountNumber), idempotencyKey);
+    }
+
+    public String createInvoiceWalletQrChallenge(String invoiceLinkId, String idempotencyKey) {
+        return createInvoiceWalletChallenge(invoiceLinkId, "{\"authorization_mode\":\"totp_code\"}", idempotencyKey);
+    }
+
+    /** Resends the same active email code without rotating its challenge, expiry, or attempt counter. */
+    public String resendCheckoutWalletEmailCode(String checkoutToken, String challengeId, int generation, String idempotencyKey) {
+        return resendHostedWalletEmailCode("/v1/payments/checkouts/" + EDPayClient.pathSegment(checkoutToken)
+            + "/edpay-wallet/challenge/resend", challengeId, generation, idempotencyKey);
+    }
+
+    public String resendInvoiceWalletEmailCode(String invoiceLinkId, String challengeId, int generation, String idempotencyKey) {
+        return resendHostedWalletEmailCode("/v1/invoices/checkouts/" + EDPayClient.pathSegment(invoiceLinkId)
+            + "/edpay-wallet/challenge/resend", challengeId, generation, idempotencyKey);
+    }
+
+    private String resendHostedWalletEmailCode(String endpoint, String challengeId, int generation, String idempotencyKey) {
+        if (challengeId == null || challengeId.isBlank()) throw new IllegalArgumentException("challengeId is required.");
+        if (generation < 1) throw new IllegalArgumentException("generation must be positive.");
+        String payload = "{\"challenge_id\":\"" + escapeJson(challengeId) + "\",\"generation\":" + generation + "}";
+        return client.sendPublicRequest("POST", endpoint, payload, idempotencyKey);
+    }
+
+    private static String accountPayload(String mode, String accountNumber) {
+        if (accountNumber == null || !accountNumber.matches("[0-9]{8,16}")) {
+            throw new IllegalArgumentException("accountNumber must contain 8 to 16 digits.");
+        }
+        return "{\"authorization_mode\":\"" + mode + "\",\"account_number\":\"" + accountNumber + "\"}";
     }
 
     /** Cancels the active challenge for a hosted payment checkout without cancelling its payment. */

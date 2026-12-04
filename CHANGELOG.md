@@ -1,3 +1,8 @@
+## 1.6.9
+
+- Add EDPay account device-approval, explicit email-code alternatives, and hosted email-code resend helpers.
+- Align account defaults and QR authorization documentation with the API.
+
 ## 1.6.8
 
 - Update EDPay Wallet authorization to generation-aware email/TOTP confirmation; payment creation returns the QR challenge inline when enabled.

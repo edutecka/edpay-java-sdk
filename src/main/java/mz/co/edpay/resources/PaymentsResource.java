@@ -9,11 +9,17 @@ public class PaymentsResource {
     public String create(String jsonPayload, String idempotencyKey) { return client.sendRequest("POST", "/v1/payments", jsonPayload, idempotencyKey); }
     public String privateCheckout(String paymentId, String jsonPayload, String idempotencyKey) { return client.sendRequest("POST", "/v1/payments/" + EDPayClient.pathSegment(paymentId) + "/private-checkout", jsonPayload, idempotencyKey); }
     /** Start EDPay Wallet account approval on an existing payment. QR challenge data is returned by create(). */
+    public String privateCheckoutEdpayWallet(String paymentId, String accountNumber, String idempotencyKey) {
+        return privateCheckoutEdpayWallet(paymentId, accountNumber, EdpayWalletAuthorizationMode.DEVICE_APPROVAL, idempotencyKey);
+    }
+    /** Start EDPay Wallet account approval using an explicit confirmation method. */
     public String privateCheckoutEdpayWallet(String paymentId, String accountNumber, EdpayWalletAuthorizationMode mode, String idempotencyKey) {
         if (accountNumber == null || !accountNumber.matches("[0-9]{8,16}")) {
             throw new IllegalArgumentException("accountNumber must contain 8 to 16 digits.");
         }
-        if (mode != EdpayWalletAuthorizationMode.EMAIL_CODE) throw new IllegalArgumentException("Account-number confirmation requires EMAIL_CODE.");
+        if (mode != EdpayWalletAuthorizationMode.EMAIL_CODE && mode != EdpayWalletAuthorizationMode.DEVICE_APPROVAL) {
+            throw new IllegalArgumentException("Account-number confirmation requires DEVICE_APPROVAL or EMAIL_CODE.");
+        }
         String payload = "{\"method\":\"edpay_wallet\",\"account_number\":\"" + accountNumber
             + "\",\"authorization_mode\":\"" + mode.apiValue() + "\"}";
         return privateCheckout(paymentId, payload, idempotencyKey);

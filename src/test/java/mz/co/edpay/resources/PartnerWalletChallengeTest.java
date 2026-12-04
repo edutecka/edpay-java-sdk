@@ -56,23 +56,29 @@ class PartnerWalletChallengeTest {
             "{\"amount_minor\":50000,\"currency\":\"MZN\",\"reference\":\"ORDER-10492\"}", "ORDER-10492-CREATE"
         );
         client.payments().privateCheckout("pay_123", "{\"method\":\"edpay_wallet\"}", "wallet-qr-1");
+        client.payments().privateCheckoutEdpayWallet("pay_123", "12345678", "wallet-device-default-1");
         client.payments().privateCheckoutEdpayWallet("pay_123", "12345678", EdpayWalletAuthorizationMode.EMAIL_CODE, "wallet-account-1");
+        client.payments().privateCheckoutEdpayWallet("pay_123", "12345678", EdpayWalletAuthorizationMode.DEVICE_APPROVAL, "wallet-device-1");
         client.payments().privateCheckout("pay_123", "{\"method\":\"edpay_wallet\",\"account_number\":\"12345678\",\"authorization_mode\":\"email_code\"}", "wallet-email-1");
         client.payments().getEdpayWalletChallenge("pay_123", "wpc_123");
         client.payments().cancelEdpayWalletChallenge("pay_123", "wpc_123", 2, "wallet-cancel-1");
 
-        assertEquals(6, requests.size());
+        assertEquals(8, requests.size());
         assertRequest(requests.get(0), "POST", "/v1/payments", "ORDER-10492-CREATE");
         assertTrue(created.contains("\"type\":\"edpay-wallet-payment\""));
         assertRequest(requests.get(1), "POST", "/v1/payments/pay_123/private-checkout", "wallet-qr-1");
         assertEquals("{\"method\":\"edpay_wallet\"}", requests.get(1).body());
-        assertRequest(requests.get(2), "POST", "/v1/payments/pay_123/private-checkout", "wallet-account-1");
-        assertEquals("{\"method\":\"edpay_wallet\",\"account_number\":\"12345678\",\"authorization_mode\":\"email_code\"}", requests.get(2).body());
-        assertRequest(requests.get(3), "POST", "/v1/payments/pay_123/private-checkout", "wallet-email-1");
+        assertRequest(requests.get(2), "POST", "/v1/payments/pay_123/private-checkout", "wallet-device-default-1");
+        assertEquals("{\"method\":\"edpay_wallet\",\"account_number\":\"12345678\",\"authorization_mode\":\"device_approval\"}", requests.get(2).body());
+        assertRequest(requests.get(3), "POST", "/v1/payments/pay_123/private-checkout", "wallet-account-1");
         assertEquals("{\"method\":\"edpay_wallet\",\"account_number\":\"12345678\",\"authorization_mode\":\"email_code\"}", requests.get(3).body());
-        assertRequest(requests.get(4), "GET", "/v1/payments/pay_123/edpay-wallet-challenges/wpc_123", null);
-        assertRequest(requests.get(5), "DELETE", "/v1/payments/pay_123/edpay-wallet-challenges/wpc_123", "wallet-cancel-1");
-        assertEquals("{\"generation\":2}", requests.get(5).body());
+        assertRequest(requests.get(4), "POST", "/v1/payments/pay_123/private-checkout", "wallet-device-1");
+        assertEquals("{\"method\":\"edpay_wallet\",\"account_number\":\"12345678\",\"authorization_mode\":\"device_approval\"}", requests.get(4).body());
+        assertRequest(requests.get(5), "POST", "/v1/payments/pay_123/private-checkout", "wallet-email-1");
+        assertEquals("{\"method\":\"edpay_wallet\",\"account_number\":\"12345678\",\"authorization_mode\":\"email_code\"}", requests.get(5).body());
+        assertRequest(requests.get(6), "GET", "/v1/payments/pay_123/edpay-wallet-challenges/wpc_123", null);
+        assertRequest(requests.get(7), "DELETE", "/v1/payments/pay_123/edpay-wallet-challenges/wpc_123", "wallet-cancel-1");
+        assertEquals("{\"generation\":2}", requests.get(7).body());
     }
 
     private static void assertRequest(CapturedRequest request, String method, String path, String idempotencyKey) {

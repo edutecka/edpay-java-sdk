@@ -15,14 +15,14 @@ Add the SDK dependency to your application's `pom.xml`:
 <dependency>
   <groupId>com.edutecka.edpay</groupId>
   <artifactId>edpay-java-sdk</artifactId>
-  <version>1.6.8</version>
+  <version>1.6.9</version>
 </dependency>
 ```
 
 For Gradle, make sure `mavenCentral()` is in the repositories block and use:
 
 ```groovy
-implementation 'com.edutecka.edpay:edpay-java-sdk:1.6.8'
+implementation 'com.edutecka.edpay:edpay-java-sdk:1.6.9'
 ```
 
 ## Create a payment
@@ -97,11 +97,11 @@ String resultJson = client.payments().publicCheckout(
 
 Use `listCheckouts(paymentId)` to read private executions, public/link executions, and sessions where no method was submitted. Use `retrieve(paymentId)` to read current payment status. For buyer routes, use the opaque token returned by `publicCheckout` or `linkCheckout`; keep partner keys on your server.
 
-Custom integrations that assumed account authorization could complete without a buyer code must update that flow. Account-number payments now require an eight-digit email code sent without disclosing the verified email address. QR payments require a scan in an authenticated EDPay session and a six-digit TOTP when configured, otherwise an eight-digit email code. Include the current `generation` in confirmations and cancellations; retries and status checks must use the active challenge generation.
+Account-number payments default to an approval request in the payer’s EDPay account (`device_approval`). Integrations may offer email confirmation (`email_code`) as an alternative; EDPay sends an eight-digit code without disclosing the verified email address. QR payments use `totp_code`; after scanning in an authenticated EDPay session, the payer confirms with the current six-digit TOTP. Email confirmation is a separate account-number flow and uses an eight-digit code sent to the verified email address without disclosing it. Include the current `generation` in confirmations and cancellations; retries and status checks must use the active challenge generation.
 
 ## EDPay Wallet checkout options
 
-EDPay Wallet is available in hosted checkout and through the partner payment flow. `payments().create()` remains the normal payment registration call; when EDPay Wallet is enabled, its response includes the initial `data.edpay_wallet` challenge and QR JSON. Do not make a separate QR request or open a checkout link just to obtain the QR. For account-number confirmation, start one `privateCheckout()` request with `authorization_mode: "email_code"`; EDPay sends an eight-digit code to the verified account email without revealing the address. QR confirmation requires the payer to scan in an authenticated EDPay session and enter a six-digit TOTP when configured, otherwise an eight-digit email code.
+EDPay Wallet is available in hosted checkout and through the partner payment flow. `payments().create()` remains the normal payment registration call; when EDPay Wallet is enabled, its response includes the initial `data.edpay_wallet` challenge and QR JSON. Do not make a separate QR request or open a checkout link just to obtain the QR. For account-number confirmation, start one `privateCheckout()` request with `authorization_mode: "device_approval"` (the default) or `"email_code"` as the alternative. The public checkout methods also provide `createCheckoutWalletDeviceApproval`, `createCheckoutWalletEmailCode`, and QR helpers. QR confirmation requires the payer to scan in an authenticated EDPay session and enter the current six-digit TOTP.
 
 ```java
 String paymentJson = client.payments().create(
@@ -118,13 +118,13 @@ String accountAttempt = client.payments().privateCheckout(
 // Confirm a buyer-entered code on your server with publicCatalog().confirmWalletChallengeCode(...).
 ```
 
-The API derives amount and currency from the payment. The `challenge_id` is an opaque reference. Account-number confirmation uses an eight-digit email code sent to the verified account email without disclosing the address. QR confirmation requires an authenticated EDPay payer session and a six-digit TOTP when configured, otherwise an eight-digit email code. For email code entry, use `confirmWalletChallengeCode(challengeId, generation, code, idempotencyKey)` from your server and do not log the code.
+The API derives amount and currency from the payment. The `challenge_id` is an opaque reference. Account-number confirmation defaults to an approval request in the EDPay account; email confirmation is an optional alternative using an eight-digit code sent without disclosing the verified address. QR confirmation requires an authenticated EDPay payer session and the current six-digit TOTP. For email code entry, use `confirmWalletChallengeCode(challengeId, generation, code, idempotencyKey)` from your server and do not log the code.
 
 ### Custom interface, retries, and cancellation
 
 Offer `Confirmar na conta EDPay` and `Confirmar por email` before the buyer pays. Selecting an option starts the wallet operation on the existing payment. When the buyer chooses email, show the code field immediately and make one `privateCheckout()` request to start delivery; do not send a request for each keypress. For QR, use the JSON payload in `payment.data.edpay_wallet.qr` or the wallet result returned by `privateCheckout()` and render it with your QR library. The payload is exactly `{"type":"edpay-wallet-payment","version":1,"challenge_id":"..."}` and contains no image, URL, link, amount, currency, or secret; EDPay and this SDK do not generate a QR image. Creating or scanning the QR does not authorize or settle the payment.
 
-For email confirmation, the API sends a one-time code to a verified account email without returning the address or code. Submit the buyer-entered code over HTTPS to your backend, then call `client.publicCatalog().confirmWalletChallengeCode(challengeId, generation, code, idempotencyKey)` there. Do not persist, log, or expose the code to third parties. Keep partner credentials on the server. Account confirmation must always be completed in EDPay and does not depend on whether the payer configured 2FA.
+For email confirmation, the API sends a one-time code to a verified account email without returning the address or code. Hosted checkout integrations may resend the same active code with `publicCatalog().resendCheckoutWalletEmailCode()` or `resendInvoiceWalletEmailCode()`; the challenge, expiry, and attempt counter stay unchanged, subject to API cooldown and rate limits. Submit the buyer-entered code over HTTPS to your backend, then call `client.publicCatalog().confirmWalletChallengeCode(challengeId, generation, code, idempotencyKey)` there. Do not persist, log, or expose the code to third parties. Keep partner credentials on the server. Account confirmation must always be completed in EDPay and does not depend on whether the payer configured 2FA.
 
 Use the response's `expires_at` and `expires_in_seconds` for the timer. While it is active, don't repeat the same confirmation request. A deliberate new EDPay option or a retry after failure/expiry uses a fresh idempotency key; the API replaces the prior EDPay challenge on the same payment without creating another payment. Do not retry an external gateway attempt while it is pending or unknown; wait and reconcile its status first to avoid duplicate charges. For hosted payment and invoice checkout, cancel a buyer challenge with `publicCatalog().cancelCheckoutWalletChallenge()` or `publicCatalog().cancelInvoiceWalletChallenge()` when the buyer closes the confirmation UI; these calls do not cancel the underlying payment or invoice. For partner API flows, use `payments().cancelEdpayWalletChallenge(paymentId, challengeId, generation, idempotencyKey)`. Cancellation can race with approval, so read final payment status before changing the order. A pending state, QR scan, or code delivery is not settlement. Use `payments().retrieve()` or a verified payment webhook to confirm status. For M-Pesa and e-Mola, custom server-side checkout continues to use `privateCheckout()` with method-specific fields.
 
